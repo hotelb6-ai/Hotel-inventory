@@ -483,8 +483,14 @@ async function generateOrderForGroup(res, today, submittedPropertyId) {
         [item.product_id, firstPropId]
       );
       const quotaBoxes = quotaResult.rows.length > 0 ? quotaResult.rows[0].boxes_per_month : 5;
-      const availableBoxes = Math.floor(item.total_quantity / item.unit_size);
-      const boxesToOrder = Math.max(0, quotaBoxes - availableBoxes);
+      // 新計算規則（使用者需求）：
+      //   availableBoxes 保留小數（例 剩 50 個 / 100 個每袋 = 0.5 袋）
+      //   diff = 配額 − 剩餘袋數
+      //   diff ≤ 0.5 → 不叫（接近配額，零頭省略）
+      //   diff > 0.5 → 四捨五入後叫貨（.5 進位，例 1.5 → 2, 2.5 → 3）
+      const availableBoxes = item.total_quantity / item.unit_size;
+      const diff = quotaBoxes - availableBoxes;
+      const boxesToOrder = diff > 0.5 ? Math.round(diff) : 0;
 
       if (boxesToOrder > 0) {
         for (const prop of item.properties) {
